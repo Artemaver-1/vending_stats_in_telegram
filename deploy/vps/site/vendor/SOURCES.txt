@@ -1,0 +1,6 @@
+AOS 2.3.1: https://github.com/michalsnik/aos/tree/v2.3.1
+Commit 23cd3aaafeb7179ae3367fea6b47db5640a5e962, MIT.
+Font Awesome 6.4.0: https://github.com/FortAwesome/Font-Awesome/tree/6.4.0
+Commit 0698449d50f2b95517562295a59d414afc68b369; LICENSE.txt.
+Manrope and Space Grotesk: https://github.com/google/fonts
+Commit 97b86ff6f36da243cc5de16185f9e82eebec2970; each OFL license included.
