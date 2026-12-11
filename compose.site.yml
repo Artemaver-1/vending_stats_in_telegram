@@ -1,0 +1,38 @@
+name: silomery-site
+services:
+  web:
+    image: php:8.3-apache
+    restart: unless-stopped
+    volumes:
+      - /opt/silomery-site/public:/var/www/html:ro
+      - /opt/silomery-site/private/smartvend-key.php:/run/secrets/smartvend-key.php:ro
+      - ./deploy/vps/site/apache.conf:/etc/apache2/conf-enabled/zzz-silomery.conf:ro
+      - ./deploy/vps/site/php.ini:/usr/local/etc/php/conf.d/silomery.ini:ro
+    ports:
+      - "127.0.0.1:18083:80"
+    networks:
+      app_proxy:
+        aliases: [silomery-site-web]
+    mem_limit: 192m
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "2"
+  front:
+    image: haproxy:3.2-alpine
+    user: "0:0"
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./deploy/vps/site/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    mem_limit: 48m
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "2"
+networks:
+  app_proxy:
+    external: true
+    name: silomery-vps_default

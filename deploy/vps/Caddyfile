@@ -9,5 +9,25 @@
     encode zstd gzip
     @internal path /health /docs /docs/* /openapi.json /jobs/* /telegram/webhook
     respond @internal 404
+    @startup_vendor path /static/htmx-2.0.4.min.js /static/telegram-web-app-8.0.2.js
+    header @startup_vendor Cache-Control "public, max-age=31536000, immutable"
     reverse_proxy api:8000
+}
+
+# The public website shares the TLS listener with the Mini App. HAProxy accepts
+# external TCP/443, looks at SNI and forwards these domains to this listener.
+xn--e1afjejob0g.xn--p1ai:{$PUBLIC_HTTPS_PORT}, www.xn--e1afjejob0g.xn--p1ai:{$PUBLIC_HTTPS_PORT} {
+    tls {
+        issuer acme {
+            disable_tlsalpn_challenge
+        }
+    }
+    encode zstd gzip
+    @images path *.png *.jpg *.jpeg *.webp *.svg *.ico
+    header @images Cache-Control "public, max-age=3600"
+    reverse_proxy silomery-site-web:80
+}
+
+http://xn--e1afjejob0g.xn--p1ai, http://www.xn--e1afjejob0g.xn--p1ai {
+    redir https://{host}{uri} permanent
 }
