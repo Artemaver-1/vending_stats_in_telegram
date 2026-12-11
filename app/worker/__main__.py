@@ -25,7 +25,7 @@ async def main() -> None:
         raise SystemExit("SMARTVEND_API_KEY is not set")
 
     clock = Clock(settings.tz)
-    db = Database(settings.database_url)
+    db = Database(settings.database_url, ca_file=settings.database_ca_file)
     bot = make_bot(settings)
     client = SmartVendClient(
         settings.smartvend_api_key.get_secret_value(), settings.smartvend_base_url

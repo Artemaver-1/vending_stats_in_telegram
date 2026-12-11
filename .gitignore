@@ -14,3 +14,9 @@ dist/
 backups/
 .env.cloud
 .wrangler/
+
+# Deployment-specific credentials and database CA
+.env.vps
+.env.preview
+.env.vps.bak.*
+supabase-ca.crt

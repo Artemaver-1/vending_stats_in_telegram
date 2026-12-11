@@ -33,7 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         bot = make_bot(settings)
         app.state.bot = bot
-        app.state.db = Database(settings.database_url)
+        app.state.db = Database(settings.database_url, ca_file=settings.database_ca_file)
         # Through the Telegram relay big uploads get cut off, so files go out as links.
         drop = None
         if settings.telegram_api_url:

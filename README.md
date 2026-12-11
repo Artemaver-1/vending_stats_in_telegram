@@ -245,3 +245,10 @@ docker compose exec db createdb -U vending vending_test
 Около сотни тестов покрывают ОФР, аренду, окупаемость, расписание проверок и сломанные
 аппараты, путь наличных до банка, синхронизацию SmartVend с поздними выгрузками, импорт и
 сверку Вендисты, оценку связи, проверку подписи Telegram и экраны Mini App для обеих ролей.
+
+## VPS без Yandex Cloud (с существующей Supabase)
+
+Для переноса используется отдельный `compose.vps.yml`: API, polling-бот и Caddy с
+автоматическим HTTPS. База не создаётся и не меняется автоматически. Это полноценный
+API с проверкой подписи Telegram, а не read-only preview. Инструкция:
+[`deploy/vps/README.md`](deploy/vps/README.md).

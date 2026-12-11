@@ -1,0 +1,13 @@
+# Port 80 remains the ACME HTTP-01 entry point. TLS-ALPN on 443 is disabled
+# because another HTTPS/TCP service may already own it.
+{$PUBLIC_HOST}:{$PUBLIC_HTTPS_PORT} {
+    tls {
+        issuer acme {
+            disable_tlsalpn_challenge
+        }
+    }
+    encode zstd gzip
+    @internal path /health /docs /docs/* /openapi.json /jobs/* /telegram/webhook
+    respond @internal 404
+    reverse_proxy api:8000
+}

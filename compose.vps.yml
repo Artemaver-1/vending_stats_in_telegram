@@ -1,0 +1,65 @@
+name: silomery-vps
+
+# Existing PostgreSQL only: this stack never creates or migrates a database automatically.
+x-app: &app
+  image: silomery-vps:local
+  build: .
+  env_file:
+    - path: .env.vps
+      format: raw
+  environment:
+    TELEGRAM_API_URL: ""
+    HOOK_SECRET: ""
+    API_DOCS: "false"
+  volumes:
+    - ./supabase-ca.crt:/srv/supabase-ca.crt:ro
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    options:
+      max-size: "5m"
+      max-file: "2"
+
+services:
+  api:
+    <<: *app
+    command: [uvicorn, app.api.main:create_app, --factory, --host, 0.0.0.0, --port, "8000", --proxy-headers, --forwarded-allow-ips, "*"]
+    ports:
+      - "127.0.0.1:18082:8000"
+    mem_limit: 320m
+
+  bot:
+    <<: *app
+    command: [python, -m, app.bot]
+    mem_limit: 256m
+
+  worker:
+    <<: *app
+    command: [python, -m, app.worker]
+    profiles: [jobs]
+    mem_limit: 256m
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-app.xn--e1afjejob0g.xn--p1ai}
+      PUBLIC_HTTPS_PORT: ${PUBLIC_HTTPS_PORT:-8443}
+    ports:
+      - "80:80"
+      - "${PUBLIC_HTTPS_PORT:-8443}:${PUBLIC_HTTPS_PORT:-8443}"
+    volumes:
+      - ./deploy/vps/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls_data:/data
+      - tls_config:/config
+    depends_on: [api]
+    mem_limit: 96m
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+volumes:
+  tls_data:
+  tls_config:

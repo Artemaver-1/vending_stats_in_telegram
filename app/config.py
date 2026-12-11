@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     # A full connection string, such as a hosted Postgres, wins over the parts below.
     database_dsn: SecretStr | None = Field(default=None, validation_alias="DATABASE_URL")
 
+    database_ca_file: str | None = None
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     postgres_user: str = "vending"
@@ -58,7 +59,14 @@ class Settings(BaseSettings):
             return frozenset({value})
         return value
 
-    @field_validator("webapp_url", "telegram_api_url", "hook_secret", "database_dsn", mode="before")
+    @field_validator(
+        "webapp_url",
+        "telegram_api_url",
+        "hook_secret",
+        "database_dsn",
+        "database_ca_file",
+        mode="before",
+    )
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         return value or None

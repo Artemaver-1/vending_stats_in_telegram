@@ -33,7 +33,7 @@ async def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
 
-    db = Database(settings.database_url)
+    db = Database(settings.database_url, ca_file=settings.database_ca_file)
     bot = make_bot(settings)
     webapp = WebAppLink(settings.webapp_url, settings.tunnel_metrics_url)
     dp = build_dispatcher(bot, db, webapp)
@@ -43,6 +43,9 @@ async def main() -> None:
     try:
         # No commands in the menu: the chat button opening the Mini App is the only control.
         await bot.delete_my_commands()
+        if webapp.url is not None:
+            await publish_address(bot, webapp)
+            await point_team_at(bot, db, webapp)
         # Updates sent while the machine was off are kept by Telegram for 24 hours;
         # not dropping them means everything typed offline gets processed on startup.
         await bot.delete_webhook(drop_pending_updates=False)

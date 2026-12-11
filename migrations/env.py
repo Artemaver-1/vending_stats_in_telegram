@@ -3,11 +3,10 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy.engine import Connection
-from sqlalchemy.ext.asyncio import create_async_engine
 
 import app.db.models  # noqa: F401  registers tables on Base.metadata
 from app.config import get_settings
-from app.db import Base
+from app.db import Base, Database
 
 config = context.config
 if config.config_file_name is not None:
@@ -34,7 +33,8 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    engine = create_async_engine(get_settings().database_url)
+    settings = get_settings()
+    engine = Database(settings.database_url, ca_file=settings.database_ca_file).engine
     async with engine.connect() as connection:
         await connection.run_sync(do_run_migrations)
     await engine.dispose()

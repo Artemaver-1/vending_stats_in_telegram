@@ -1,6 +1,8 @@
+import logging
 from pathlib import Path
 
 from aiogram import Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import CommandStart
 from aiogram.types import FSInputFile, InlineKeyboardMarkup, Message, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -9,6 +11,7 @@ from app.bot.webapp_link import WebAppLink
 from app.db.models import User
 
 router = Router(name="common")
+logger = logging.getLogger(__name__)
 
 WELCOME_PICTURE = Path(__file__).parents[2] / "webapp" / "static" / "welcome.jpg"
 
@@ -20,8 +23,7 @@ SERVICE_WELCOME = "<b>Обслуживание силомеров</b>\n\nВаш�
 
 
 class WelcomePicture:
-    """Sends the picture once and reuses Telegram's file_id afterwards. While the Mini App
-    has a public address, Telegram fetches the picture from there instead of an upload."""
+    """Cache Telegram file IDs; upload the bundled file directly on a polling host."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -30,9 +32,10 @@ class WelcomePicture:
     def input(self, link: WebAppLink, media_url: str | None = None) -> str | FSInputFile:
         if self.file_id:
             return self.file_id
-        base = media_url or (link.url.removesuffix("/app") if link.url else None)
-        if base:
-            return base.rstrip("/") + "/static/" + self.path.name
+        # Only serverless deployments explicitly use a relay for media. The public
+        # Mini App address is not necessarily reachable by Telegram's image fetcher.
+        if media_url:
+            return media_url.rstrip("/") + "/static/" + self.path.name
         return FSInputFile(self.path)
 
     def remember(self, message: Message) -> None:
@@ -63,11 +66,31 @@ async def start(
         return
 
     if user.is_admin:
-        sent = await message.answer_photo(
-            welcome_picture.input(webapp, media_url),
-            caption=ADMIN_WELCOME,
-            reply_markup=keyboard,
-        )
+        picture = welcome_picture.input(webapp, media_url)
+        if isinstance(picture, FSInputFile) and not welcome_picture.path.is_file():
+            logger.warning("Welcome image file is missing; using text")
+            await message.answer(ADMIN_WELCOME, reply_markup=keyboard)
+            return
+        try:
+            sent = await message.answer_photo(picture, caption=ADMIN_WELCOME, reply_markup=keyboard)
+        except (TelegramBadRequest, OSError):
+            # A stale file_id or a failed relay fetch must not break /start.
+            welcome_picture.file_id = None
+            if isinstance(picture, str) and welcome_picture.path.is_file():
+                try:
+                    sent = await message.answer_photo(
+                        FSInputFile(welcome_picture.path),
+                        caption=ADMIN_WELCOME,
+                        reply_markup=keyboard,
+                    )
+                except (TelegramBadRequest, OSError):
+                    logger.warning("Welcome image upload failed; using text")
+                    await message.answer(ADMIN_WELCOME, reply_markup=keyboard)
+                    return
+            else:
+                logger.warning("Welcome image unavailable; using text")
+                await message.answer(ADMIN_WELCOME, reply_markup=keyboard)
+                return
         welcome_picture.remember(sent)
     else:
         await message.answer(SERVICE_WELCOME, reply_markup=keyboard)
