@@ -25,6 +25,11 @@ services:
   api:
     <<: *app
     command: [uvicorn, app.api.main:create_app, --factory, --host, 0.0.0.0, --port, "8000", --proxy-headers, --forwarded-allow-ips, "*"]
+    # Frontend updates can be deployed without reinstalling Python dependencies.
+    volumes:
+      - ./supabase-ca.crt:/srv/supabase-ca.crt:ro
+      - ./app/webapp/static:/srv/app/webapp/static:ro
+      - ./app/webapp/templates:/srv/app/webapp/templates:ro
     ports:
       - "127.0.0.1:18082:8000"
     mem_limit: 320m

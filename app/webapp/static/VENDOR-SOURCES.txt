@@ -1,0 +1,7 @@
+htmx-2.0.4.min.js
+  https://github.com/bigskysoftware/htmx/tree/v2.0.4
+  Revision b82cf843e47e575dd8c2ad8fee547d8e2c3bb87f; Zero-Clause BSD.
+telegram-web-app-8.0.2.js
+  https://github.com/twa-dev/SDK
+  Revision 6bab68c05ca0b0cb5b5c9abe3f13b822ff8d1665; MIT.
+  Bundled Telegram Web Apps JavaScript distributed by @twa-dev/sdk 8.0.2.
