@@ -32,13 +32,32 @@ PY
 probe_vpn() {
     python3 - "$sni" "$1" <<'PY'
 import socket, ssl, sys
-with socket.create_connection(("127.0.0.1", int(sys.argv[2])), timeout=12) as tcp:
-    with ssl.create_default_context().wrap_socket(tcp, server_hostname=sys.argv[1]) as tls:
-        if not tls.version():
-            raise RuntimeError("No TLS handshake")
+try:
+    with socket.create_connection(("127.0.0.1", int(sys.argv[2])), timeout=6) as tcp:
+        with ssl.create_default_context().wrap_socket(tcp, server_hostname=sys.argv[1]) as tls:
+            if not tls.version():
+                raise RuntimeError("No TLS handshake")
+except (OSError, RuntimeError) as exc:
+    print(f"TLS probe on port {sys.argv[2]}: {exc}", file=sys.stderr)
+    sys.exit(1)
 PY
 }
-probe_vpn 443
+
+wait_vpn() {
+    local port=$1 attempt
+    for attempt in $(seq 1 6); do
+        if probe_vpn "$port"; then
+            echo "Xray TLS fallback verified on port $port (attempt $attempt)."
+            return 0
+        fi
+        if [[ $attempt -lt 6 ]]; then
+            sleep 2
+        fi
+    done
+    echo "Xray TLS fallback did not become ready on port $port." >&2
+    return 1
+}
+wait_vpn 443
 docker compose -f compose.site.yml run --rm --no-deps front haproxy -c -f /usr/local/etc/haproxy/haproxy.cfg
 candidate=$(mktemp "$xdir/.compose-port-XXXXXX.yml")
 backup="$xcompose.backup-$(date +%Y%m%d-%H%M%S)"
@@ -60,15 +79,19 @@ rollback() {
     echo "Switch failed; restoring Xray's original public port." >&2
     docker compose -f compose.site.yml stop front || true
     cp -p "$backup" "$xcompose"
-    docker compose -f "$xcompose" up -d --no-deps --force-recreate xray || true
-    echo "Original compose restored: $backup" >&2
+    if docker compose -f "$xcompose" up -d --no-deps --force-recreate xray &&
+       wait_vpn 443; then
+        echo "Original compose restored and TLS verified: $backup" >&2
+    else
+        echo "Original compose restored, but VPN readiness could not be verified: $backup" >&2
+    fi
     exit 1
 }
 trap rollback ERR INT TERM
 mv "$candidate" "$xcompose"
 docker compose -f "$xcompose" up -d --no-deps --force-recreate xray
 [[ "$(docker port "$xray" 8443/tcp)" == "127.0.0.1:18443" ]]
-probe_vpn 18443
+wait_vpn 18443
 docker compose -f compose.site.yml up -d --no-deps front
 for attempt in $(seq 1 15); do
     if curl -fsS --max-time 3 --resolve app.xn--e1afjejob0g.xn--p1ai:443:127.0.0.1 \
@@ -79,7 +102,7 @@ for attempt in $(seq 1 15); do
 done
 curl -fsS --max-time 15 --resolve app.xn--e1afjejob0g.xn--p1ai:443:127.0.0.1 \
     https://app.xn--e1afjejob0g.xn--p1ai/app -o /dev/null
-probe_vpn 443
+wait_vpn 443
 trap - ERR INT TERM
 echo "READY: HAProxy external 443, Xray loopback 18443, Mini App TLS via 443. DNS unchanged."
 echo "Xray rollback backup: $backup"
